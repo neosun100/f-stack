@@ -1,3 +1,4 @@
+# Compiled files
 *~
 *.a
 *.core
@@ -7,10 +8,20 @@
 *.so
 *.swap
 *.pcap
+*.pyc
+__pycache__/
+
+# Build directories
 dpdk/x86_64-native-linuxapp-gcc/
 dpdk/build/
+build/
+dist/
+
+# Generated binaries
 example/helloworld
 example/helloworld_epoll
+
+# Generated headers
 lib/bus_if.h
 lib/cryptodev_if.c
 lib/cryptodev_if.h
@@ -22,13 +33,40 @@ lib/machine_include/
 lib/vnode_if.h
 lib/vnode_if_newproto.h
 lib/vnode_if_typedef.h
-app/nginx-1.11.10/objs/
-app/nginx-1.11.10/Makefile
-app/nginx-1.16.0/objs/
-app/nginx-1.16.0/Makefile
+
+# Nginx build artifacts
+app/nginx-*/objs/
+app/nginx-*/Makefile
+
+# DPDK CI files
 dpdk/.ci/
 dpdk/.travis.yml
+
+# IDE and editor
 .vscode/
+.idea/
+*.swp
+*.swo
+
+# CI/CD configs (internal)
 .code.yml
 .orange-ci.yml
 SMEDockerfile
+
+# Environment and secrets
+.env
+.env.local
+*.pem
+*.key
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Local data
+*.db
+*.sqlite

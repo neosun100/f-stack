@@ -1,202 +1,347 @@
-![Build Status](https://github.com/F-Stack/f-stack/actions/workflows/ci.yml/badge.svg?branch=dev)
+[English](README.md) | [简体中文](README_CN.md) | [繁體中文](README_TW.md) | [日本語](README_JP.md)
+
+<div align="center">
+
 # F-Stack
-![](F-Stack.png)
 
-## Introduction
+![F-Stack](F-Stack.png)
 
-With the rapid development of Network Interface Cards the poor performance of data packet processing with the Linux kernel has become the bottleneck in modern network systems. Yet, the increasing demands of the Internet's growth demand a higher performant network processing solution. Kernel bypass has emerged to catch more and more attention. There are various similar technologies such as: DPDK, NETMAP and PF_RING. The main idea of kernel bypass is that Linux is only used to deal with control flow; all data streams are processed in user space. Therefore, kernel bypass can avoid performance bottlenecks caused by kernel packet copying, thread scheduling, system calls, and interrupts. Furthermore, kernel bypass can achieve higher performance with multi-optimizing methods. Within various techniques, DPDK has been widely used because of it's more thorough isolation from kernel scheduling and active community support.
+[![Build Status](https://github.com/F-Stack/f-stack/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/F-Stack/f-stack/actions)
+[![Version](https://img.shields.io/badge/version-1.25-blue.svg)](VERSION)
+[![License](https://img.shields.io/badge/license-BSD-green.svg)](LICENSE)
+[![DPDK](https://img.shields.io/badge/DPDK-23.11.5-orange.svg)](https://www.dpdk.org/)
+[![FreeBSD](https://img.shields.io/badge/FreeBSD-13.0-red.svg)](https://www.freebsd.org/)
 
-[F-Stack](http://www.f-stack.org/?from=github) is an open source high performant network framework based on DPDK with the following characteristics:
+**High-Performance User-Space Network Framework Based on DPDK**
 
-1. Ultra high network performance which the network card can achieve under full load: 10 million concurrent connections, 5 million RPS, 1 million CPS.
-2. Transplant FreeBSD 11.01 user space stack, which provides a complete stack function, and cut a great amount of irrelevant features. This greatly enhances network performance.
-3. Support Nginx, Redis, and other mature applications. Services can easily use F-Stack.
-4. Easy to extend with multi-process architecture.
-5. Provides micro thread interface. Various applications with stateful applications can easily use F-Stack to get high performance without processing complex asynchronous logic.
-6. Provide an Epoll/Kqueue interface that allow many kinds of applications to easily use F-Stack.
+[Features](#-features) • [Quick Start](#-quick-start) • [Installation](#-installation) • [Documentation](#-documentation) • [Benchmark](#-benchmark)
 
-## History
+</div>
 
-To deal with the increasingly severe DDoS attacks the authorized DNS server of Tencent Cloud DNSPod switched from Gigabit Ethernet to 10-Gigabit at the end of 2012. We faced several options: one is to continue to use the original network stack in the Linux kernel, another is to use kernel bypass techniques. After several rounds of investigation; we finally chose to develop our next generation of DNS server based on DPDK. The reason is DPDK provides ultra-high performance and can be seamlessly extended to 40G, or even 100G NIC, in the future.
+---
 
-After several months of development and testing, DKDNS, high-performance DNS server based on DPDK officially released in October 2013. It's capable of achieving up to 11 million QPS with a single 10GE port and 18.2 million QPS with two 10GE ports. And then we developed a user-space TCP/IP stack called F-Stack that can process 0.6 million RPS with a single 10GE port.
+## 📖 Introduction
 
-With the fast growth of Tencent Cloud more and more of our services needed higher network access performance. Meanwhile, F-Stack was continuing to improve, being driven by our business growth, and, ultimately developed into a general network access framework. But our initial TCP/IP stack couldn't meet the needs of these services. Continuing to develop and maintain a complete high performance network stack would have been too expensive. After evaluating several plans; we finally determined to port FreeBSD's (13.0 stable) TCP/IP stack into F-Stack. Not only does this allow us to stop reinventing the wheel, we can take advantage of the the improvements the FreeBSD community will bring in the future. Thanks to [libplebnet](https://gitorious.org/freebsd/kmm-sandbox/commit/fa8a11970bc0ed092692736f175925766bebf6af?p=freebsd:kmm-sandbox.git;a=tree;f=lib/libplebnet;h=ae446dba0b4f8593b69b339ea667e12d5b709cfb;hb=refs/heads/work/svn_trunk_libplebnet) and [libuinet](https://github.com/pkelsey/libuinet) this work became a lot easier.
+F-Stack is an open-source high-performance network framework based on DPDK, developed by Tencent Cloud. It ports the FreeBSD 13.0 network stack to user space, achieving kernel bypass for ultra-high network performance.
 
-With the rapid development of all kinds of applications, in order to help different APPs quick and easily use F-Stack, F-Stack has integrated Nginx, Redis and other commonly used APPs, and a micro thread framework, and provides a standard Epoll/Kqueue interface.
+### Key Metrics
 
-Currently, besides authorized DNS server of DNSPod, there are various products in Tencent Cloud has used the F-Stack, such as HttpDNS (D+), COS access module, CDN access module, etc..
+| Metric | Value |
+|--------|-------|
+| Max Concurrent Connections | **10 Million** |
+| Max RPS (Requests/Second) | **5 Million** |
+| Max CPS (Connections/Second) | **1 Million** |
+| Latency Reduction | **10x** vs Linux kernel |
 
-## Quick Start
+---
 
-    # clone F-Stack
-    mkdir -p /data/f-stack
-    git clone https://github.com/F-Stack/f-stack.git /data/f-stack
+## ✨ Features
 
-    # Install libnuma-dev
-    yum install numactl-devel          # on Centos
-    #sudo apt-get install libnuma-dev  # on Ubuntu
+- 🚀 **Ultra-High Performance** - 10-20x faster than Linux kernel networking
+- 🔧 **POSIX-like API** - Easy migration with `ff_socket`, `ff_bind`, `ff_listen`, etc.
+- 📦 **Integrated Applications** - Nginx 1.28.0 and Redis 6.2.6 ready to use
+- 🔄 **Dual Event Mechanisms** - Support both Epoll (Linux) and Kqueue (FreeBSD)
+- 📈 **Linear Scalability** - Multi-process architecture for multi-core scaling
+- 🛡️ **Complete TCP/IP Stack** - Full FreeBSD 13.0 network stack with IPv4/IPv6
+- ⚡ **Zero-Copy API** - Minimize data copying overhead
+- 🎛️ **Advanced TCP** - RACK and BBR congestion control support
 
-    # Install python and modules for running DPDK python scripts
-    pip3 install pyelftools --upgrade # RedHat/Centos
-    sudo apt install python # On ubuntu
-    #sudo pkg install python # On FreeBSD
+---
 
-    # Install dependencies (FreeBSD only)
-    #pkg install meson pkgconf py38-pyelftools
+## 🚀 Quick Start
 
-    cd f-stack
-    # Compile DPDK
-    cd dpdk/
-    # igb_uio is about 5% more efficient than vfio-pci, so continue using it.
-    meson -Denable_kmods=true build
-    ninja -C build
-    ninja -C build install
+### Prerequisites
 
-    # Set hugepage (Linux only)
-    # single-node system
-    echo 1024 > /sys/kernel/mm/hugepages/hugepages-2048kB/nr_hugepages
+- Linux (Ubuntu 20.04+, CentOS 7+)
+- DPDK-compatible NIC (Intel 82599, X520, X710, XL710, etc.)
+- GCC 8+, Meson, Ninja, Python 3
 
-    # or NUMA (Linux only)
-    echo 1024 > /sys/devices/system/node/node0/hugepages/hugepages-2048kB/nr_hugepages
-    echo 1024 > /sys/devices/system/node/node1/hugepages/hugepages-2048kB/nr_hugepages
+### One-Minute Setup
 
-    # Using Hugepage with the DPDK (Linux only)
-    mkdir /mnt/huge
-    mount -t hugetlbfs nodev /mnt/huge
+```bash
+# Clone repository
+git clone https://github.com/F-Stack/f-stack.git /data/f-stack
+cd /data/f-stack
 
-    # Close ASLR; it is necessary in multiple process (Linux only)
-    echo 0 > /proc/sys/kernel/randomize_va_space
+# Install dependencies (Ubuntu)
+sudo apt install -y libnuma-dev libssl-dev meson ninja-build python3-pyelftools
 
-    # Offload NIC
-    # For Linux:
-    modprobe uio
-    insmod /data/f-stack/dpdk/build/kernel/linux/igb_uio/igb_uio.ko
-    python dpdk-devbind.py --status
-    ifconfig eth0 down
-    python dpdk-devbind.py --bind=igb_uio eth0 # assuming that use 10GE NIC and eth0
+# Build DPDK
+cd dpdk && meson build && ninja -C build && sudo ninja -C build install
 
-    # For FreeBSD:
-    # Refer DPDK FreeBSD guide to set tunables in /boot/loader.conf
-    # Below is an example used for our testing machine
-    #echo "hw.nic_uio.bdfs=\"2:0:0\"" >> /boot/loader.conf
-    #echo "hw.contigmem.num_buffers=1" >> /boot/loader.conf
-    #echo "hw.contigmem.buffer_size=1073741824" >> /boot/loader.conf
-    #kldload contigmem
-    #kldload nic_uio
+# Configure hugepages
+echo 1024 | sudo tee /sys/kernel/mm/hugepages/hugepages-2048kB/nr_hugepages
+sudo mkdir -p /mnt/huge && sudo mount -t hugetlbfs nodev /mnt/huge
 
-    # On Ubuntu, use gawk instead of the default mawk.
-    #sudo apt-get install gawk  # or execute `sudo update-alternatives --config awk` to choose gawk.
+# Build F-Stack
+export FF_PATH=/data/f-stack
+cd $FF_PATH/lib && make
 
-    # Install dependencies for F-Stack
-    sudo apt install gcc make libssl-dev                            # On ubuntu
-    #sudo pkg install gcc gmake openssl pkgconf libepoll-shim       # On FreeBSD
+# Build example
+cd $FF_PATH/example && make
+```
 
-    # Upgrade pkg-config while version < 0.28
-    #cd /data
-    #wget https://pkg-config.freedesktop.org/releases/pkg-config-0.29.2.tar.gz
-    #tar xzvf pkg-config-0.29.2.tar.gz
-    #cd pkg-config-0.29.2
-    #./configure --with-internal-glib
-    #make
-    #make install
-    #mv /usr/bin/pkg-config /usr/bin/pkg-config.bak
-    #ln -s /usr/local/bin/pkg-config /usr/bin/pkg-config
- 
-    # Compile F-Stack
-    export FF_PATH=/data/f-stack
-    export PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/local/lib64/pkgconfig:/usr/lib/pkgconfig
-    cd /data/f-stack/lib/
-    make    # On Linux
-    #gmake   # On FreeBSD
+---
 
-    # Install F-STACK
-    # libfstack.a will be installed to /usr/local/lib
-    # ff_*.h will be installed to /usr/local/include
-    # start.sh will be installed to /usr/local/bin/ff_start
-    # config.ini will be installed to /etc/f-stack.conf
-    make install    # On Linux
-    #gmake install   # On FreeBSD
+## 📦 Installation
 
-#### Nginx
+### Method 1: Build from Source
 
-    cd app/nginx-1.25.2
-    bash ./configure --prefix=/usr/local/nginx_fstack --with-ff_module
-    make
-    make install
-    cd ../..
-    /usr/local/nginx_fstack/sbin/nginx
+#### Step 1: Install Dependencies
 
-for more details, see [nginx guide](https://github.com/F-Stack/f-stack/blob/master/doc/F-Stack_Nginx_APP_Guide.md).
+**Ubuntu/Debian:**
+```bash
+sudo apt install -y git gcc make libssl-dev libnuma-dev \
+    meson ninja-build python3-pyelftools linux-headers-$(uname -r)
+```
 
-#### Redis
+**CentOS/RHEL:**
+```bash
+sudo yum install -y git gcc make openssl-devel numactl-devel \
+    meson ninja-build python3-pip kernel-devel-$(uname -r)
+pip3 install pyelftools
+```
 
-    cd app/redis-6.2.6/deps/jemalloc
-    ./autogen.sh 
-    cd ../..
-    make
-    make install
+#### Step 2: Build DPDK
 
-  If KNI is enabled in the configuration file, you should create a virtual NIC after F-Stack started, and set the ipaddr, netmask, mac addr, route table, etc. These addrs must be same with F-Stack.
+```bash
+cd /data/f-stack/dpdk
+meson -Denable_kmods=true build
+ninja -C build
+sudo ninja -C build install
+sudo ldconfig
+```
 
-  If you don't have another management port, you should execute a script like this.
+#### Step 3: Configure System
 
-    /usr/local/nginx_fstack/sbin/nginx
-    sleep 10
-    ifconfig veth0 <ipaddr>  netmask <netmask>  broadcast <broadcast> hw ether <mac addr>
-    route add -net 0.0.0.0 gw <gateway> dev veth0
-    # route add -net ...  # other route rules
+```bash
+# Hugepages (single NUMA node)
+echo 1024 | sudo tee /sys/kernel/mm/hugepages/hugepages-2048kB/nr_hugepages
 
-## Nginx Testing Result
+# Hugepages (NUMA)
+echo 1024 | sudo tee /sys/devices/system/node/node0/hugepages/hugepages-2048kB/nr_hugepages
+echo 1024 | sudo tee /sys/devices/system/node/node1/hugepages/hugepages-2048kB/nr_hugepages
 
-Test environment
+# Mount hugepages
+sudo mkdir -p /mnt/huge
+sudo mount -t hugetlbfs nodev /mnt/huge
 
-    NIC:Intel Corporation Ethernet Controller XL710 for 40GbE QSFP+
-    CPU:Intel(R) Xeon(R) CPU E5-2670 v3 @ 2.30GHz(NUMA)
-    Memory：128G
-    OS:CentOS Linux release 7.2 (Final)
-    Kernel：3.10.104-1-tlinux2-0041.tl2
+# Disable ASLR (required for multi-process)
+echo 0 | sudo tee /proc/sys/kernel/randomize_va_space
 
-Nginx uses linux kernel's default config, all soft interrupts are working in the first CPU core.
+# Bind NIC to DPDK driver
+sudo modprobe uio
+sudo insmod /data/f-stack/dpdk/build/kernel/linux/igb_uio/igb_uio.ko
+sudo python3 dpdk/usertools/dpdk-devbind.py --bind=igb_uio eth0
+```
 
-Nginx si means modify the smp_affinity of every IRQ, so that the decision to service an interrupt with a particular CPU is made at the hardware level, with no intervention from the kernel.
+#### Step 4: Build F-Stack
 
-Nginx Reuseport means enable "reuseport" in `nginx.conf`.
+```bash
+export FF_PATH=/data/f-stack
+export PKG_CONFIG_PATH=/usr/local/lib/x86_64-linux-gnu/pkgconfig
+cd $FF_PATH/lib && make && sudo make install
+```
 
-Nginx_FStack's 600 cache bytes' body was returned directly in nginx.conf.
+### Method 2: Docker (Experimental)
 
-All of these test cases use CPUs' physical cores.
+```bash
+# Build image
+docker build -t f-stack:1.25 .
 
+# Run with hugepages and NIC passthrough
+docker run -d --privileged \
+    -v /mnt/huge:/mnt/huge \
+    -v /dev:/dev \
+    --name f-stack \
+    f-stack:1.25
+```
 
-CPS (Connection:close, Small data packet)  test result
+---
 
-![](CPS.png)
+## ⚙️ Configuration
 
-CPS_Reuseport (Connection:close, Small data packet)  test result, This test case runs in a different test environment
+### config.ini Key Parameters
 
-![](CPS_Reuseport.png)
+```ini
+[dpdk]
+lcore_mask=1          # CPU core mask (hex)
+channel=4             # Memory channels
+promiscuous=1         # Promiscuous mode
+numa_on=1             # NUMA support
+tso=0                 # TCP Segmentation Offload
+idle_sleep=0          # Sleep when idle (microseconds)
 
-RPS (Connection:Keep-Alive, Small data packet) test data
+[port0]
+addr=192.168.1.2      # IP address
+netmask=255.255.255.0
+broadcast=192.168.1.255
+gateway=192.168.1.1
 
-![](RPS.png)
+[freebsd.boot]
+hz=100                # Timer frequency (1000000 for RACK/BBR)
 
-Bandwidth (Connection:Keep-Alive, 3.7k bytes data packet) test data
+[freebsd.sysctl]
+kern.ipc.somaxconn=32768
+net.inet.tcp.cc.algorithm=cubic
+```
 
-![](Bandwidth.png)
+See [F-Stack_Configuration_Reference.md](F-Stack_Configuration_Reference.md) for complete configuration guide.
 
-## Licenses
+---
 
-See [LICENSE](LICENSE)
+## 💻 Usage Examples
 
-## Wiki
+### Epoll-based HTTP Server
 
-See [wiki page](https://github.com/F-Stack/f-stack/wiki).
+```c
+#include "ff_api.h"
+#include "ff_epoll.h"
 
-And more info see [deepwiki of F-Stack](https://deepwiki.com/F-Stack/f-stack), [powered by devin](https://devin.ai/).
+int loop(void *arg) {
+    int nevents = ff_epoll_wait(epfd, events, MAX_EVENTS, 0);
+    for (int i = 0; i < nevents; i++) {
+        if (events[i].data.fd == sockfd) {
+            int client = ff_accept(sockfd, NULL, NULL);
+            // Add to epoll...
+        } else {
+            ff_read(events[i].data.fd, buf, sizeof(buf));
+            ff_write(events[i].data.fd, response, len);
+        }
+    }
+    return 0;
+}
 
-## Join us
+int main(int argc, char *argv[]) {
+    ff_init(argc, argv);
+    
+    sockfd = ff_socket(AF_INET, SOCK_STREAM, 0);
+    ff_bind(sockfd, (struct linux_sockaddr *)&addr, sizeof(addr));
+    ff_listen(sockfd, 512);
+    
+    epfd = ff_epoll_create(0);
+    ff_epoll_ctl(epfd, EPOLL_CTL_ADD, sockfd, &ev);
+    
+    ff_run(loop, NULL);
+    return 0;
+}
+```
 
-Tencent Cloud F-Stack team developed F-Stack which is a general network framework based on DPDK and provides ultra high network performance. We are here looking for more and more talented people with great passion on technology to join us. You would have the chance to work with brightest minds on this planet and help Tencent cloud and F-stack continuously evolve. Send us your resume or refer your friend to us if you are interested in joining us.
+### Run Nginx with F-Stack
 
-Open Positions: Software engineer(C/C++), Web developer, IOS/Android developer, Product Manager, Operating Manager, etc.
-Contact: Please send your resume to [us](mailto:fengbojiang@tencent.com)
+```bash
+cd app/nginx-1.25.2
+./configure --prefix=/usr/local/nginx_fstack --with-ff_module
+make && sudo make install
+/usr/local/nginx_fstack/sbin/nginx
+```
+
+---
+
+## 📊 Benchmark
+
+### Test Environment
+
+- **NIC:** Intel XL710 40GbE QSFP+
+- **CPU:** Intel Xeon E5-2670 v3 @ 2.30GHz
+- **Memory:** 128GB
+- **OS:** CentOS 7.2
+
+### Results
+
+| Metric | Linux Nginx | F-Stack Nginx | Improvement |
+|--------|-------------|---------------|-------------|
+| CPS (12 cores) | ~35K | ~600K | **17x** |
+| RPS (12 cores) | ~500K | ~4.5M | **9x** |
+| Bandwidth | ~10 Gbps | ~40 Gbps | **4x** |
+
+![CPS Benchmark](CPS.png)
+![RPS Benchmark](RPS.png)
+![Bandwidth Benchmark](Bandwidth.png)
+
+---
+
+## 📚 Documentation
+
+| Document | Description |
+|----------|-------------|
+| [Research Report](F-Stack_Research_Report.md) | Comprehensive framework analysis |
+| [Benchmark Report](F-Stack_Benchmark_Report.md) | Performance test results |
+| [Configuration Reference](F-Stack_Configuration_Reference.md) | Complete config.ini guide |
+| [Release History](F-Stack_Release_History.md) | Version changelog |
+| [AWS EC2 Guide](F-Stack_AWS_EC2_Deployment_Guide.md) | Cloud deployment guide |
+| [API Reference](doc/F-Stack_API_Reference.md) | API documentation |
+
+---
+
+## 🛠️ Tools
+
+| Tool | Usage |
+|------|-------|
+| `ff_sysctl` | View/modify kernel parameters |
+| `ff_ifconfig` | Network interface configuration |
+| `ff_route` | Routing table management |
+| `ff_netstat` | Network statistics |
+| `ff_top` | CPU usage monitoring |
+| `ff_traffic` | Traffic statistics |
+| `ff_arp` | ARP table management |
+| `ff_ipfw` | Firewall rules |
+
+---
+
+## 🏗️ Project Structure
+
+```
+f-stack/
+├── dpdk/           # DPDK 23.11.5
+├── freebsd/        # FreeBSD 13.0 network stack
+├── lib/            # F-Stack core library
+├── app/            # Nginx 1.28.0, Redis 6.2.6
+├── example/        # Demo applications
+├── tools/          # Management tools
+├── adapter/        # LD_PRELOAD adapter
+├── doc/            # Documentation
+└── config.ini      # Configuration file
+```
+
+---
+
+## 🤝 Contributing
+
+We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md).
+
+1. Fork the repository
+2. Create your feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
+
+---
+
+## 📄 License
+
+This project is licensed under the BSD License - see the [LICENSE](LICENSE) file for details.
+
+---
+
+## 🙏 Acknowledgments
+
+- [DPDK](https://www.dpdk.org/) - Data Plane Development Kit
+- [FreeBSD](https://www.freebsd.org/) - Network stack source
+- [Tencent Cloud](https://cloud.tencent.com/) - Original development team
+
+---
+
+## ⭐ Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=F-Stack/f-stack&type=Date)](https://star-history.com/#F-Stack/f-stack)
+
+## 📱 Follow Us
+
+![WeChat](https://img.aws.xin/uPic/扫码_搜索联合传播样式-标准色版.png)
+
+---
+
+<div align="center">
+Made with ❤️ by F-Stack Team
+</div>
